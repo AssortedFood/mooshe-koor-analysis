@@ -173,18 +173,10 @@ def _attempt_slaps(
             _burn(p2, 2, p1, p2, pile, pile_actors, stats)
         return 0
 
-    # Valid double — resolve reaction times.
-    # Fast placement: the player who played the last card imposes a delay
-    # on the opponent (they had less time to see the card).
-    card_player = last_actors[1]
+    # Valid double — resolve reaction times
     if d1.attempt and d2.attempt:
         t1 = _reaction_time(p1, d1, config, rng)
         t2 = _reaction_time(p2, d2, config, rng)
-        # Apply placement delay penalty from the card player to the opponent
-        if card_player == 1:
-            t2 += p1.placement_delay_ms
-        else:
-            t1 += p2.placement_delay_ms
         if t1 == t2:
             slap_winner = rng.choice([1, 2])
         else:

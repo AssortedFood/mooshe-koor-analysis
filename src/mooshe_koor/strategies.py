@@ -310,57 +310,6 @@ class ConditionalRiskModifier(Strategy):
         return decision
 
 
-class FastPlacementModifier(Strategy):
-    """Models a player who places cards quickly, reducing opponent reaction window.
-
-    In real play, fast card placement means the opponent has less time to
-    recognise and react to slap opportunities. This is modelled as a
-    penalty added to the opponent's reaction time.
-
-    The engine reads player.placement_delay_ms and adds it to the
-    opponent's reaction roll. This modifier sets that value.
-
-    Parameters:
-        inner: the base strategy to wrap
-        placement_delay_ms: how many ms of delay this player's fast
-            placement imposes on the opponent (default 50). Higher =
-            faster placement = more opponent penalty.
-    """
-
-    def __init__(self, inner: Strategy, placement_delay_ms: float = 50.0):
-        self._inner = inner
-        self._placement_delay_ms = placement_delay_ms
-
-    @property
-    def name(self) -> str:
-        return f"fast+{self._inner.name}"
-
-    @property
-    def params(self) -> dict[str, Any]:
-        return {
-            "placement_delay_ms": self._placement_delay_ms,
-            "inner": self._inner.params,
-        }
-
-    @property
-    def placement_delay_ms(self) -> float:
-        return self._placement_delay_ms
-
-    def create_memory(self) -> Memory:
-        return self._inner.create_memory()
-
-    def observe(self, event: GameEvent, memory: Memory) -> Memory:
-        return self._inner.observe(event, memory)
-
-    def should_slap(
-        self,
-        pile: tuple[Card, ...],
-        memory: Memory,
-        last_actors: tuple[int, int],
-    ) -> SlapDecision:
-        return self._inner.should_slap(pile, memory, last_actors)
-
-
 # ===========================================================================
 # Strategy registry
 # ===========================================================================
@@ -461,9 +410,5 @@ def _parse_modifier(spec: str, inner: Strategy) -> Strategy:
             inner, min_pile=min_pile, min_card_lead=min_card_lead,
             anticipate_after=anticipate_after,
         )
-
-    if name == "fast":
-        placement_delay_ms = float(raw.get("placement_delay_ms", "50"))
-        return FastPlacementModifier(inner, placement_delay_ms=placement_delay_ms)
 
     raise ValueError(f"Unknown modifier: {name!r}")
