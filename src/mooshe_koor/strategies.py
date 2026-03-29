@@ -93,6 +93,84 @@ class PairMemoryStrategy(Strategy):
         return SlapDecision(attempt=True, predicted=predicted)
 
 
+class RiskSlapStrategy(Strategy):
+    """Anticipatory slapper — pre-commits to slapping after face cards.
+
+    When a face card is played onto the pile, this player tenses up and
+    pre-commits to slapping. If the next card creates a double, they
+    react with primed speed (10-50ms) instead of normal (200-300ms).
+
+    This models the real-world behaviour: you see a face card, you
+    expect the opponent might play one too (cross-player double), so
+    you're already reaching for the pile. The cost is that you
+    sometimes false-slap when you're too trigger-happy.
+
+    Parameters:
+        anticipate_after: which face cards trigger the primed state.
+            "all" = J/Q/K/A, "high" = K/A only
+        false_slap_rate: probability of accidentally slapping on a
+            non-double when in the primed/anticipatory state (0.0-1.0).
+            Models the human error of being too trigger-happy.
+    """
+
+    def __init__(self, anticipate_after: str = "all", false_slap_rate: float = 0.05):
+        self._anticipate_after = anticipate_after
+        self._false_slap_rate = false_slap_rate
+        self._anticipating = False  # mutable state reset per game via create_memory
+
+        if anticipate_after == "all":
+            self._trigger_ranks = frozenset(CHALLENGE_CARDS.keys())
+        elif anticipate_after == "high":
+            self._trigger_ranks = frozenset(["K", "A"])
+        else:
+            raise ValueError(f"Unknown anticipate_after: {anticipate_after!r}")
+
+    @property
+    def name(self) -> str:
+        return "risk_slap"
+
+    @property
+    def params(self) -> dict[str, Any]:
+        return {
+            "anticipate_after": self._anticipate_after,
+            "false_slap_rate": self._false_slap_rate,
+        }
+
+    def create_memory(self) -> Memory:
+        return Memory(capacity=0)
+
+    def observe(self, event: GameEvent, memory: Memory) -> Memory:
+        return memory
+
+    def should_slap(
+        self,
+        pile: tuple[Card, ...],
+        memory: Memory,
+        last_actors: tuple[int, int],
+    ) -> SlapDecision:
+        if len(pile) < 2:
+            return SlapDecision(attempt=False, predicted=False)
+
+        is_double = pile[-1].rank == pile[-2].rank
+
+        # Check if the previous card (pile[-2]) was a trigger face card.
+        # If so, we were anticipating and react with primed speed on doubles.
+        was_anticipating = pile[-2].rank in self._trigger_ranks
+
+        if is_double:
+            return SlapDecision(attempt=True, predicted=was_anticipating)
+
+        # Not a double, but if we were anticipating, there's a chance
+        # we false-slap (trigger-happy error).
+        # Use hash of pile state for deterministic pseudo-randomness.
+        if was_anticipating and self._false_slap_rate > 0:
+            h = hash(pile) & 0xFFFF
+            if (h / 0xFFFF) < self._false_slap_rate:
+                return SlapDecision(attempt=True, predicted=False)
+
+        return SlapDecision(attempt=False, predicted=False)
+
+
 # ---------------------------------------------------------------------------
 # Strategy registry
 # ---------------------------------------------------------------------------
@@ -125,5 +203,13 @@ def parse_strategy(spec: str) -> Strategy:
         capacity = int(raw.get("capacity", "10"))
         skip_specials = raw.get("skip_specials", "true").lower() == "true"
         return PairMemoryStrategy(capacity=capacity, skip_specials=skip_specials)
+
+    if name == "risk_slap":
+        anticipate_after = raw.get("anticipate_after", "all")
+        false_slap_rate = float(raw.get("false_slap_rate", "0.05"))
+        return RiskSlapStrategy(
+            anticipate_after=anticipate_after,
+            false_slap_rate=false_slap_rate,
+        )
 
     raise ValueError(f"Unknown strategy: {name!r}")
