@@ -114,6 +114,8 @@ class RiskSlapStrategy(Strategy):
             self._trigger_ranks = frozenset(CHALLENGE_CARDS.keys())
         elif anticipate_after == "high":
             self._trigger_ranks = frozenset(["K", "A"])
+        elif anticipate_after == "low":
+            self._trigger_ranks = frozenset(["J", "Q"])
         else:
             raise ValueError(f"Unknown anticipate_after: {anticipate_after!r}")
 
@@ -254,6 +256,8 @@ class ConditionalRiskModifier(Strategy):
             self._trigger_ranks = frozenset(CHALLENGE_CARDS.keys())
         elif anticipate_after == "high":
             self._trigger_ranks = frozenset(["K", "A"])
+        elif anticipate_after == "low":
+            self._trigger_ranks = frozenset(["J", "Q"])
         else:
             raise ValueError(f"Unknown anticipate_after: {anticipate_after!r}")
 
