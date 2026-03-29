@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -40,6 +39,8 @@ CREATE TABLE IF NOT EXISTS runs (
     avg_slaps_p2    REAL NOT NULL,
     avg_pred_p1     REAL NOT NULL,
     avg_pred_p2     REAL NOT NULL,
+    avg_false_p1    REAL NOT NULL DEFAULT 0,
+    avg_false_p2    REAL NOT NULL DEFAULT 0,
     avg_chal_p1     REAL NOT NULL,
     avg_chal_p2     REAL NOT NULL
 );
@@ -54,6 +55,8 @@ CREATE TABLE IF NOT EXISTS games (
     slaps_won_p2        INTEGER NOT NULL,
     predicted_slaps_p1  INTEGER NOT NULL,
     predicted_slaps_p2  INTEGER NOT NULL,
+    false_slaps_p1      INTEGER NOT NULL DEFAULT 0,
+    false_slaps_p2      INTEGER NOT NULL DEFAULT 0,
     challenges_won_p1   INTEGER NOT NULL,
     challenges_won_p2   INTEGER NOT NULL,
     p1_initial_specials INTEGER NOT NULL,
@@ -91,8 +94,9 @@ def save_run(
             p1_wins, p2_wins, draws, avg_turns,
             avg_slaps_p1, avg_slaps_p2,
             avg_pred_p1, avg_pred_p2,
+            avg_false_p1, avg_false_p2,
             avg_chal_p1, avg_chal_p2
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             now, run_config.num_games, run_config.max_turns, run_config.seed,
             run_config.primed_reaction_range[0], run_config.primed_reaction_range[1],
@@ -104,6 +108,7 @@ def save_run(
             summary["avg_turns_finished"],
             summary["avg_slaps_p1"], summary["avg_slaps_p2"],
             summary["avg_predicted_slaps_p1"], summary["avg_predicted_slaps_p2"],
+            summary["avg_false_slaps_p1"], summary["avg_false_slaps_p2"],
             summary["avg_challenges_p1"], summary["avg_challenges_p2"],
         ),
     )
@@ -115,6 +120,7 @@ def save_run(
             run_id, i, r.winner.name, r.turns,
             r.slaps_won_p1, r.slaps_won_p2,
             r.predicted_slaps_p1, r.predicted_slaps_p2,
+            r.false_slaps_p1, r.false_slaps_p2,
             r.challenges_won_p1, r.challenges_won_p2,
             r.p1_initial_specials, r.p2_initial_specials,
         ))
@@ -124,9 +130,10 @@ def save_run(
             run_id, game_index, winner, turns,
             slaps_won_p1, slaps_won_p2,
             predicted_slaps_p1, predicted_slaps_p2,
+            false_slaps_p1, false_slaps_p2,
             challenges_won_p1, challenges_won_p2,
             p1_initial_specials, p2_initial_specials
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         game_rows,
     )
 
@@ -136,7 +143,6 @@ def save_run(
 
 
 def list_runs(path: Path = DEFAULT_DB) -> list[dict]:
-    """Return summary of all runs."""
     conn = _connect(path)
     rows = conn.execute(
         """SELECT id, created_at, num_games,
@@ -149,7 +155,6 @@ def list_runs(path: Path = DEFAULT_DB) -> list[dict]:
 
 
 def get_run_games(run_id: int, path: Path = DEFAULT_DB) -> list[dict]:
-    """Return per-game results for a run."""
     conn = _connect(path)
     rows = conn.execute(
         "SELECT * FROM games WHERE run_id = ? ORDER BY game_index", (run_id,)

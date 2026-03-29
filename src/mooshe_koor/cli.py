@@ -46,6 +46,7 @@ def cmd_run(args):
     print("=== Pile wins ===")
     print(f"  Avg slaps won      - P1: {summary['avg_slaps_p1']}  P2: {summary['avg_slaps_p2']}")
     print(f"  Avg predicted slaps - P1: {summary['avg_predicted_slaps_p1']}  P2: {summary['avg_predicted_slaps_p2']}")
+    print(f"  Avg false slaps    - P1: {summary['avg_false_slaps_p1']}  P2: {summary['avg_false_slaps_p2']}")
     print(f"  Avg challenges won - P1: {summary['avg_challenges_p1']}  P2: {summary['avg_challenges_p2']}")
     print()
     print("=== Initial specials ===")
@@ -91,10 +92,10 @@ def main():
     p_run.add_argument("--primed-reaction", type=parse_reaction, default="10,50")
     p_run.add_argument("--max-turns", type=int, default=10_000)
     p_run.add_argument("--seed", type=int, default=None)
-    p_run.add_argument("--p1-strategy", type=str, default="always_slap",
-                        help="P1 strategy spec (default: always_slap)")
-    p_run.add_argument("--p2-strategy", type=str, default="always_slap",
-                        help="P2 strategy spec (default: always_slap)")
+    p_run.add_argument("--p1-strategy", type=str, default="reactive",
+                        help="P1 strategy spec (default: reactive)")
+    p_run.add_argument("--p2-strategy", type=str, default="reactive",
+                        help="P2 strategy spec (default: reactive)")
     p_run.add_argument("--csv", type=str, default=None)
 
     # runs (list)

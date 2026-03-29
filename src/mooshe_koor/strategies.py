@@ -13,21 +13,14 @@ from .player import (
 class PairMemoryStrategy(Strategy):
     """Watches collected piles for adjacent same-rank cards.
 
-    On PILE_COLLECTED: scans the pile for adjacent same-rank pairs and
-    stores observations like ("3", "3") for the collecting player.
+    Only slaps on visible doubles. Predicts same-player doubles when
+    memory contains a matching observation.
 
     skip_specials=True (default): only stores number-card pairs (2-10).
-    This is the correct behaviour — special cards can never produce
-    same-player doubles because playing a special always redirects the
-    challenge to the other player. Storing them wastes memory capacity.
+    Special cards can never produce same-player doubles.
 
-    skip_specials=False: also stores special-card pairs (J/Q/K/A).
-    These observations can never produce a valid prediction, but they
-    consume memory slots and evict useful observations.
-
-    On should_slap: a prediction only fires when the double came from
-    a single player playing consecutive cards (same actor for both cards)
-    AND we have an observation of that rank for that player.
+    skip_specials=False: also stores special-card pairs — wastes memory
+    on observations that can never produce valid predictions.
 
     Eviction: FIFO — oldest observation drops when memory is full.
     """
@@ -55,9 +48,6 @@ class PairMemoryStrategy(Strategy):
         if len(pile) < 2:
             return memory
 
-        # Extract adjacent same-rank pairs of NUMBER cards only.
-        # These cards are now sequential in the collector's deck and can
-        # produce doubles during challenge responses.
         new_obs: list[Observation] = []
         for i in range(len(pile) - 1):
             if pile[i].rank == pile[i + 1].rank:
@@ -84,11 +74,11 @@ class PairMemoryStrategy(Strategy):
         memory: Memory,
         last_actors: tuple[int, int],
     ) -> SlapDecision:
-        if len(pile) < 2:
-            return SlapDecision(attempt=True, predicted=False)
+        # Only slap on visible doubles
+        if len(pile) < 2 or pile[-1].rank != pile[-2].rank:
+            return SlapDecision(attempt=False, predicted=False)
 
-        # Only predict same-player doubles — cross-player doubles
-        # can't be predicted from deck-adjacency observations.
+        # Cross-player doubles can't be predicted from deck adjacency
         if last_actors[0] != last_actors[1]:
             return SlapDecision(attempt=True, predicted=False)
 
@@ -111,11 +101,12 @@ def parse_strategy(spec: str) -> Strategy:
     """Parse a strategy spec string.
 
     Examples:
-        "always_slap"
+        "reactive"
         "pair_memory"
         "pair_memory:capacity=10"
+        "pair_memory:capacity=10,skip_specials=false"
     """
-    from .player import AlwaysSlapStrategy
+    from .player import ReactiveStrategy
 
     if ":" in spec:
         name, params_str = spec.split(":", 1)
@@ -127,8 +118,8 @@ def parse_strategy(spec: str) -> Strategy:
         name = spec.strip()
         raw = {}
 
-    if name == "always_slap":
-        return AlwaysSlapStrategy()
+    if name == "reactive":
+        return ReactiveStrategy()
 
     if name == "pair_memory":
         capacity = int(raw.get("capacity", "10"))

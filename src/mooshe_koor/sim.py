@@ -9,7 +9,7 @@ import random
 from typing import Any
 
 from .engine import GameConfig, GameStats, Winner, make_deck, deal, play_game
-from .player import Player, Strategy, AlwaysSlapStrategy
+from .player import Player, Strategy, ReactiveStrategy
 
 
 @dataclass
@@ -37,8 +37,8 @@ def run_batch(
     primed_reaction_range: tuple[float, float] = (10.0, 50.0),
     seed: int | None = None,
 ) -> tuple[RunConfig, list[GameStats]]:
-    p1_strat = p1_strategy or AlwaysSlapStrategy()
-    p2_strat = p2_strategy or AlwaysSlapStrategy()
+    p1_strat = p1_strategy or ReactiveStrategy()
+    p2_strat = p2_strategy or ReactiveStrategy()
 
     run_config = RunConfig(
         num_games=num_games,
@@ -87,6 +87,8 @@ def summarise(results: list[GameStats]) -> dict[str, Any]:
     avg_slaps_p2 = sum(r.slaps_won_p2 for r in results) / total
     avg_pred_p1 = sum(r.predicted_slaps_p1 for r in results) / total
     avg_pred_p2 = sum(r.predicted_slaps_p2 for r in results) / total
+    avg_false_p1 = sum(r.false_slaps_p1 for r in results) / total
+    avg_false_p2 = sum(r.false_slaps_p2 for r in results) / total
     avg_challenges_p1 = sum(r.challenges_won_p1 for r in results) / total
     avg_challenges_p2 = sum(r.challenges_won_p2 for r in results) / total
 
@@ -106,6 +108,8 @@ def summarise(results: list[GameStats]) -> dict[str, Any]:
         "avg_slaps_p2": round(avg_slaps_p2, 2),
         "avg_predicted_slaps_p1": round(avg_pred_p1, 2),
         "avg_predicted_slaps_p2": round(avg_pred_p2, 2),
+        "avg_false_slaps_p1": round(avg_false_p1, 2),
+        "avg_false_slaps_p2": round(avg_false_p2, 2),
         "avg_challenges_p1": round(avg_challenges_p1, 2),
         "avg_challenges_p2": round(avg_challenges_p2, 2),
         "avg_initial_specials_p1": round(avg_specials_p1, 2),
@@ -118,6 +122,7 @@ def results_to_csv(results: list[GameStats]) -> str:
     writer = csv.DictWriter(buf, fieldnames=[
         "winner", "turns", "slaps_won_p1", "slaps_won_p2",
         "predicted_slaps_p1", "predicted_slaps_p2",
+        "false_slaps_p1", "false_slaps_p2",
         "challenges_won_p1", "challenges_won_p2",
         "p1_initial_specials", "p2_initial_specials",
     ])

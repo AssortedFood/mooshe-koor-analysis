@@ -7,13 +7,18 @@ Memory model:
     - Strategy decides what to observe and what to evict when full.
 
 When memory pays off:
-    - A double appears on the pile.
-    - The engine calls should_slap().
-    - If the strategy finds an observation that predicted this double,
+    - After every card play, the engine calls should_slap().
+    - If the strategy sees a double and finds a matching observation,
       it returns SlapDecision(predicted=True).
     - The engine uses the primed reaction range (10-50ms) instead of
       the normal range (200-300ms). With equal normal ranges, a
       predicted slap is essentially a guaranteed win.
+
+Burn penalty:
+    - If a player slaps when there is no valid double, they burn their
+      top card to the bottom of the pile. Strategies must check for
+      doubles themselves — the engine asks after every card, not just
+      on doubles.
 """
 
 from __future__ import annotations
@@ -35,6 +40,7 @@ class EventKind(Enum):
     GAME_START = auto()
     CARD_PLAYED = auto()
     SLAP = auto()
+    FALSE_SLAP = auto()   # player slapped with no double — burned a card
     CHALLENGE_WON = auto()
     PILE_COLLECTED = auto()
 
@@ -44,21 +50,21 @@ class GameEvent:
     kind: EventKind
     actor: int                            # 1 or 2 (0 for GAME_START)
     turn: int = 0                         # monotonic card-play counter
-    card: Card | None = None
+    card: Card | None = None              # the card involved (burned card for FALSE_SLAP)
     pile: tuple[Card, ...] = ()
     pile_size: int = 0
     deck_sizes: tuple[int, int] = (0, 0)
 
 
 # ---------------------------------------------------------------------------
-# Observation — one thing a player is remembering
+# Observation
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
 class Observation:
-    player: int                # whose deck these ranks are in
-    ranks: tuple[str, ...]     # card ranks in deck order
-    turn: int                  # game turn when this was observed
+    player: int
+    ranks: tuple[str, ...]
+    turn: int
 
     @property
     def size(self) -> int:
@@ -66,7 +72,7 @@ class Observation:
 
 
 # ---------------------------------------------------------------------------
-# Memory — immutable, fixed-capacity buffer of observations
+# Memory
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -83,7 +89,6 @@ class Memory:
         return self.capacity - self.used
 
     def add(self, obs: Observation) -> Memory:
-        """Return new Memory with obs appended. Raises if it won't fit."""
         if obs.size > self.remaining:
             raise ValueError(
                 f"Observation size {obs.size} exceeds remaining capacity {self.remaining}"
@@ -91,13 +96,11 @@ class Memory:
         return Memory(self.capacity, self.observations + (obs,))
 
     def drop_oldest(self) -> Memory:
-        """Return new Memory with the oldest observation removed."""
         if not self.observations:
             return self
         return Memory(self.capacity, self.observations[1:])
 
     def drop(self, index: int) -> Memory:
-        """Return new Memory with the observation at index removed."""
         obs = list(self.observations)
         obs.pop(index)
         return Memory(self.capacity, tuple(obs))
@@ -140,11 +143,13 @@ class Strategy(ABC):
         memory: Memory,
         last_actors: tuple[int, int],
     ) -> SlapDecision:
-        """Decide whether to slap.
+        """Called after every card play when pile has >= 2 cards.
 
-        last_actors: (actor of pile[-2], actor of pile[-1]) — who played
-        the two cards forming the double. Same-player doubles (from challenge
-        responses) are the only ones predictable from deck-adjacency observations.
+        The strategy must check for a valid double itself. If it returns
+        attempt=True on a non-double, the player burns their top card
+        to the bottom of the pile.
+
+        last_actors: (who played pile[-2], who played pile[-1]).
         """
         ...
 
@@ -181,14 +186,14 @@ class Player:
 
 
 # ---------------------------------------------------------------------------
-# AlwaysSlapStrategy — baseline: zero memory, always attempts, never predicts
+# ReactiveStrategy — baseline: slaps only on visible doubles, no memory
 # ---------------------------------------------------------------------------
 
-class AlwaysSlapStrategy(Strategy):
+class ReactiveStrategy(Strategy):
 
     @property
     def name(self) -> str:
-        return "always_slap"
+        return "reactive"
 
     @property
     def params(self) -> dict[str, Any]:
@@ -206,4 +211,6 @@ class AlwaysSlapStrategy(Strategy):
         memory: Memory,
         last_actors: tuple[int, int],
     ) -> SlapDecision:
-        return SlapDecision(attempt=True, predicted=False)
+        if len(pile) >= 2 and pile[-1].rank == pile[-2].rank:
+            return SlapDecision(attempt=True, predicted=False)
+        return SlapDecision(attempt=False, predicted=False)
