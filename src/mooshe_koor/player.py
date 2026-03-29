@@ -164,6 +164,7 @@ class Player:
     reaction_range: tuple[float, float]
     strategy: Strategy
     memory: Memory
+    placement_delay_ms: float = 0.0  # penalty imposed on opponent's reaction
 
     @staticmethod
     def create(
@@ -171,11 +172,18 @@ class Player:
         reaction_range: tuple[float, float],
         strategy: Strategy,
     ) -> Player:
+        # Check if the strategy (or a modifier in the chain) sets placement_delay
+        delay = 0.0
+        s = strategy
+        while hasattr(s, 'placement_delay_ms'):
+            delay = s.placement_delay_ms
+            break
         return Player(
             deck=deck,
             reaction_range=reaction_range,
             strategy=strategy,
             memory=strategy.create_memory(),
+            placement_delay_ms=delay,
         )
 
     def observe(self, event: GameEvent) -> None:
