@@ -56,11 +56,10 @@ def run_batch(
     results = []
     for i in range(num_games):
         game_seed = (seed + i) if seed is not None else None
-        if game_seed is not None:
-            random.seed(game_seed)
+        rng = random.Random(game_seed)
 
         deck = make_deck()
-        d1, d2 = deal(deck)
+        d1, d2 = deal(deck, rng)
 
         p1 = Player.create(d1, p1_reaction_range, p1_strat)
         p2 = Player.create(d2, p2_reaction_range, p2_strat)
@@ -70,7 +69,7 @@ def run_batch(
             primed_reaction_range=primed_reaction_range,
             seed=game_seed,
         )
-        results.append(play_game(p1, p2, config))
+        results.append(play_game(p1, p2, config, rng=rng))
 
     return run_config, results
 

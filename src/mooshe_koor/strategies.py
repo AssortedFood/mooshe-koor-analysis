@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .engine import Card, CHALLENGE_CARDS
+from .types import Card, CHALLENGE_CARDS
 from .player import (
     EventKind, GameEvent, Memory, Observation, SlapDecision, Strategy,
 )

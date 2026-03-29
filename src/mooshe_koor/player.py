@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from typing import Any
 
-from .engine import Card
+from .types import Card
 
 
 # ---------------------------------------------------------------------------
